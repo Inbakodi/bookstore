@@ -148,4 +148,12 @@ Demo login: `alex@example.com` / `password123`. Demo card: `4242 4242 4242 4242`
 - Notes: Flyway warns PG 19 is newer than its tested max (17) - harmless so far. Entities/controllers not written yet; `ddl-auto: validate` will check entities against this schema in Phase 3.
 - Next: Phase 3 (catalog API: entities, repositories, DTOs, controllers; search/filter/sort, related books, Swagger docs).
 
+### Session 7 – Backend Phase 3 (catalog API)
+- Added under `backend/src/main/java/com/pageturner/bookstore/`: `entity/` (Category, Brand, Book), `repository/` (Category/Brand/Book repos with entity graphs to avoid N+1, `BookSpecifications` for search), `dto/` (BookDto mirrors the frontend mock shape: `reviews`, `year`, `isNew`, `cover:[from,to]`; plus Category/Brand/Featured/PagedResponse), `service/CatalogService`, `controller/CatalogController`, `exception/GlobalExceptionHandler` (RFC 7807 problem+json), `config/OpenApiConfig` + `config/CorsConfig`. `application.yml` gained `app.cors.allowed-origins` (env `CORS_ALLOWED_ORIGINS`, default Vite on :5173).
+- Endpoints (all GET, public): `/api/categories`, `/api/brands`, `/api/books` (q, category[], brand[], minPrice, maxPrice, minRating, sort=relevance|price-asc|price-desc|rating|title-asc, page, size<=100; returns `{items,page,size,totalElements,totalPages}`), `/api/books/{id}`, `/api/books/{id}/related`, `/api/books/featured`, `/api/books/top-rated`, `/api/books/by-ids?ids=1,2`.
+- IDs are numeric (books 1..24 correspond to mock b1..b24); frontend Phase 7 must map `b9` -> `9` (BuyAgain/order items already use numeric book_id in DB).
+- Verified live against PostgreSQL (jar run, Hibernate `ddl-auto: validate` passed): 24 books; search/brand/category/price/rating filters; all sort orders; paging; LIKE wildcards escaped (`q=%` -> 0); related ranking = frontend rule (author 3, category 2, brand 1, then rating); featured = 5 bestsellers / 4 new (matches mock); by-ids keeps order and skips unknown; errors are problem+json (404 unknown book, 400 bad sort / type / size / price range); CORS allows http://localhost:5173 and rejects other origins (403); `/v3/api-docs` lists all 8 paths. Server stopped afterwards.
+- Not covered yet: automated tests (Phase 8). No auth yet, so all endpoints above are open by design (catalogue is public).
+- Next: Phase 4 (auth: register/login/JWT/`/me`, address CRUD; Spring Security with BCrypt).
+
 <!-- Append new sessions below: "### Session N – <title>" with what was asked and what changed. -->
