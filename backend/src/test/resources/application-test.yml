@@ -1,0 +1,15 @@
+# Integration-test settings (profile "test"). Tests run against a REAL PostgreSQL database and
+# rebuild its schema before every test, so the database name MUST end in _test (checked in ApiTestSupport).
+# Password comes from the DB_PASSWORD environment variable, like the application itself.
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/bookstore_test}
+    username: ${TEST_DB_USERNAME:postgres}
+  flyway:
+    clean-disabled: false   # tests wipe and re-seed the test database
+
+app:
+  jwt:
+    # Throw-away value that only exists for tests (>= 32 bytes). Not used anywhere else.
+    secret: integration-test-only-signing-key-0123456789
+    ttl: PT1H
