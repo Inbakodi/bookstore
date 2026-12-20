@@ -164,4 +164,22 @@ Demo login: `alex@example.com` / `password123`. Demo card: `4242 4242 4242 4242`
 - Known limits / decisions: JWT is stateless, so logout is client-side (discard token) and tokens cannot be revoked before expiry; no refresh tokens, rate limiting/lockout, email verification or password reset yet (Phase 8 hardening candidates). Gift points are read from `users.gift_points`; they are modified by orders in Phase 5. Password max 72 chars (BCrypt limit). No automated tests yet (Phase 8).
 - Next: Phase 5 (orders: place order with server-side totals, list/detail, 48h cancellation with points refund, buy-again ids, recommendations, points ledger).
 
+### Session 9 – Backend Phase 5 (orders, points, cancellation, recommendations)
+- Migration `V4__orders_support.sql`: sequence `order_number_seq` (starts 100300, order ids `BK-<n>`) and the ledger reason `EARNED_REVERSAL`.
+- Code: entities `Order`, `OrderItem`, `OrderStatus` (+ JPA converter), embeddables `ShippingAddress` (address snapshot) and `PaymentSummary` (method/brand/last4 only); `Book.decreaseStock/increaseStock`; `OrderRepository`, `BookRepository.lockAllByIdOrdered`, `UserRepository.findByIdForUpdate`, ledger sums; services `PricingRules`, `CancellationPolicy`, `OrderService`, `RecommendationService`; `OrderController`; DTOs `PlaceOrderRequest`, `OrderDto`, `RecommendationsDto`; `BusinessRuleException` -> HTTP 422; `ClockConfig`.
+- Endpoints (all need a token): `POST /api/orders` (201), `GET /api/orders`, `GET /api/orders/{orderNumber}`, `POST /api/orders/{orderNumber}/cancel`, `GET /api/me/buy-again`, `GET /api/me/recommendations`.
+- Rules enforced on the server, never trusted from the client:
+  - Totals are recomputed from DB prices. The request carries only items, `addressId`, `pointsToRedeem` and `payment{method,brand,last4}`. Shipping is $4.99 under $35. 100 points = $1. 1 point is earned per whole dollar paid. Max redeemable = min(balance, order value).
+  - Stock and the customer row are locked (books in id order to avoid deadlocks), so concurrent checkouts can't oversell or double-spend points. Same-book lines are merged; more than 20 of one book is rejected with 422.
+  - An order fully covered by points needs no card and is stored as method `points`.
+  - Cancellation allowed only while Processing and within 48h. It restores stock, refunds redeemed points (`REFUND`) and reverses earned points (`EARNED_REVERSAL`). Seed orders have no EARNED ledger rows, so cancelling one reverses 0 points (intended).
+  - Card safety: `spring.jackson.deserialization.fail-on-unknown-properties: true`, so `cardNumber`, `cvv` or an expiry in a request gets a 400. `last4` must be exactly 4 digits. Only method/brand/last4 are stored.
+  - Status codes: 400 invalid body, 401 no token, 404 another user's order (not 403, so existence isn't leaked), 422 business rule (stock, points, unknown book/address, cancellation not allowed).
+- Recommendations: category weight 3, author 4, brand 1, plus rating/5, built from the user's purchase history; buy-again returns purchased book ids.
+- Bug found and fixed during verification: merged duplicate lines were silently capped at 20 (an order for 20+20 was accepted as 20). It is now rejected with 422.
+- Verified live (jar + PostgreSQL): history and eligibility of the 4 seed orders; placing an order (subtotal 36.97, discount 5.00, total 31.97, 31 points earned, balance 1250 -> 781); cancel restores stock and points to the exact start values; second cancel and cancelling a Shipped order -> 422; cross-user get/cancel -> 404 and another user's address -> 422; card fields -> 400; bad `last4`, empty basket, negative points, missing payment, bad method -> 400; unknown book, wrong address, over-stock, too many points, quantity over 20 -> 422; points-only order -> 201 with total 0 and no card; two parallel orders for the last 5 copies -> one 201 and one 422, stock never negative; the ledger reconciled to the balance. Unit tests: 12 pass (`PricingRulesTest`, `CancellationPolicyTest`). The DB was reset to seed state afterwards (Alex 1250 points, 24 books at stock 25, 4 orders).
+- Not done yet: automated service/controller tests (Phase 8). Checkout still trusts the client's masked `payment` (Phase 6/7).
+- Next: Phase 6 (payment stub) and Phase 7 (wire the frontend to the API).
+
+
 <!-- Append new sessions below: "### Session N – <title>" with what was asked and what changed. -->

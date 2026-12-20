@@ -11,6 +11,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 
 /** Every read loads category and brand in the same query (entity graph) to avoid N+1 selects. */
 public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificationExecutor<Book> {
@@ -30,6 +32,15 @@ public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificat
     @Override
     @EntityGraph(attributePaths = {"category", "brand"})
     Page<Book> findAll(Specification<Book> spec, Pageable pageable);
+
+    /**
+     * Loads books with a row lock, ordered by id (a consistent lock order avoids deadlocks between
+     * concurrent orders). Used when placing / cancelling orders so stock can't be oversold.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Book b where b.id in :ids order by b.id")
+    List<Book> lockAllByIdOrdered(@Param("ids") java.util.Collection<Long> ids);
+
 
     @EntityGraph(attributePaths = {"category", "brand"})
     List<Book> findByBestsellerTrueOrderByIdAsc();

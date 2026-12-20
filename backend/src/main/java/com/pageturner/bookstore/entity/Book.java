@@ -131,6 +131,14 @@ public class Book {
         return newArrival;
     }
 
+    public void decreaseStock(int quantity) {
+        this.stock -= quantity;
+    }
+
+    public void increaseStock(int quantity) {
+        this.stock += quantity;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }

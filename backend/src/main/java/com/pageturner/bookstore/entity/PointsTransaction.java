@@ -13,7 +13,7 @@ import java.time.Instant;
 @Table(name = "points_transactions")
 public class PointsTransaction {
 
-    public enum Reason { OPENING_BALANCE, WELCOME_BONUS, REDEEMED, EARNED, REFUND }
+    public enum Reason { OPENING_BALANCE, WELCOME_BONUS, REDEEMED, EARNED, REFUND, EARNED_REVERSAL }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

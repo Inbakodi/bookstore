@@ -4,6 +4,11 @@ server:
 spring:
   application:
     name: bookstore
+  jackson:
+    deserialization:
+      # Reject unexpected JSON fields. Defence in depth for payments: a client that mistakenly sends
+      # cardNumber / cvv / expiry is refused with 400 instead of the data being silently accepted.
+      fail-on-unknown-properties: true
   datasource:
     # Credentials come from environment variables - never commit them.
     url: ${DB_URL:jdbc:postgresql://localhost:5432/bookstore_db}
