@@ -10,12 +10,12 @@ import { cancelDeadline } from '../utils/orderUtils';
 export default function OrderConfirmationPage() {
   const { orderId } = useParams();
   const { user } = useAuth();
-  const { data: order, loading, error } = useAsync(() => orderService.getOrder(orderId, user.id), [orderId, user.id]);
+  const { data: order, loading, error } = useAsync(() => orderService.getOrder(orderId), [orderId]);
 
   if (loading) return <Spinner />;
   if (error) return <ErrorMessage error={error} />;
 
-  const earned = Math.floor(order.total);
+  const earned = order.pointsEarned; // calculated by the server
 
   return (
     <div className="row justify-content-center">

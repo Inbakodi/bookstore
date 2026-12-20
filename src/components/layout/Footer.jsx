@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
-import { categories } from '../../data/mockData';
+import { useAsync } from '../../hooks/useAsync';
+import { catalogService } from '../../services';
 
 export default function Footer() {
+  const categories = useAsync(() => catalogService.getCategories(), []).data || [];
   return (
     <footer className="bg-brand text-light mt-5 pt-5 pb-3">
       <div className="container">

@@ -1,72 +1,49 @@
-import { books, brands, categories } from '../data/mockData';
-import { request } from './apiClient';
+import { api } from './apiClient';
 
-const sortFns = {
-  relevance: () => 0,
-  'price-asc': (a, b) => a.price - b.price,
-  'price-desc': (a, b) => b.price - a.price,
-  rating: (a, b) => b.rating - a.rating,
-  'title-asc': (a, b) => a.title.localeCompare(b.title),
-};
+// Categories and brands rarely change and are needed by several components (filters, footer,
+// breadcrumbs), so each is fetched once per page load. A failed fetch is not cached.
+let categoriesCache;
+let brandsCache;
+const once = (load, reset) => load().catch((err) => {
+  reset();
+  throw err;
+});
+
+const PAGE_SIZE = 100; // API maximum; the catalogue is small enough that one page covers it
 
 export const catalogService = {
-  getCategories: () => request(() => categories, 100),
-  getBrands: () => request(() => brands, 100),
+  getCategories: () => (categoriesCache ??= once(() => api('/categories', { auth: false }), () => (categoriesCache = undefined))),
+
+  /** Brand (publisher) names. */
+  getBrands: () =>
+    (brandsCache ??= once(
+      () => api('/brands', { auth: false }).then((list) => list.map((b) => b.name)),
+      () => (brandsCache = undefined),
+    )),
 
   /**
-   * @param {{q?:string, category?:string[], brand?:string[], minPrice?:number, maxPrice?:number,
+   * @param {{q?:string, category?:string[], brand?:string[], minPrice?:number|string, maxPrice?:number|string,
    *          minRating?:number, sort?:string}} params
+   * @returns {Promise<object[]>} matching books (first page of up to 100)
    */
-  searchBooks(params = {}) {
-    return request(() => {
-      const { q = '', category = [], brand = [], minPrice, maxPrice, minRating = 0, sort = 'relevance' } = params;
-      const term = q.trim().toLowerCase();
-      return books
-        .filter((bk) => {
-          if (term && !`${bk.title} ${bk.author} ${bk.brand}`.toLowerCase().includes(term)) return false;
-          if (category.length && !category.includes(bk.category)) return false;
-          if (brand.length && !brand.includes(bk.brand)) return false;
-          if (minPrice !== undefined && minPrice !== '' && bk.price < Number(minPrice)) return false;
-          if (maxPrice !== undefined && maxPrice !== '' && bk.price > Number(maxPrice)) return false;
-          if (bk.rating < minRating) return false;
-          return true;
-        })
-        .sort(sortFns[sort] || sortFns.relevance);
+  searchBooks: async ({ q, category, brand, minPrice, maxPrice, minRating, sort } = {}) => {
+    const page = await api('/books', {
+      auth: false,
+      params: { q: q?.trim(), category, brand, minPrice, maxPrice, minRating: minRating || undefined, sort, size: PAGE_SIZE },
     });
+    return page.items;
   },
 
-  getBook: (id) =>
-    request(() => {
-      const book = books.find((bk) => bk.id === id);
-      if (!book) throw new Error('Book not found');
-      return book;
-    }),
+  getBook: (id) => api(`/books/${encodeURIComponent(id)}`, { auth: false }),
 
-  getBooksByIds: (ids) => request(() => ids.map((id) => books.find((bk) => bk.id === id)).filter(Boolean), 100),
+  /** Keeps the order of `ids`; unknown ids are skipped. */
+  getBooksByIds: (ids) => (ids.length ? api('/books/by-ids', { auth: false, params: { ids: ids.join(',') } }) : Promise.resolve([])),
 
-  getRelatedBooks: (id, limit = 4) =>
-    request(() => {
-      const book = books.find((bk) => bk.id === id);
-      if (!book) return [];
-      return books
-        .filter((bk) => bk.id !== id)
-        .map((bk) => ({
-          bk,
-          score: (bk.category === book.category ? 2 : 0) + (bk.brand === book.brand ? 1 : 0) + (bk.author === book.author ? 3 : 0),
-        }))
-        .filter((x) => x.score > 0)
-        .sort((a, b) => b.score - a.score || b.bk.rating - a.bk.rating)
-        .slice(0, limit)
-        .map((x) => x.bk);
-    }),
+  getRelatedBooks: (id, limit = 4) => api(`/books/${encodeURIComponent(id)}/related`, { auth: false, params: { limit } }),
 
   /** Highest-rated books; used as the recommendation fallback for visitors with no order history. */
-  getTopRated: (limit = 4) =>
-    request(() => [...books].sort((a, b) => b.rating - a.rating || b.reviews - a.reviews).slice(0, limit), 100),
+  getTopRated: (limit = 4) => api('/books/top-rated', { auth: false, params: { limit } }),
 
-  getFeatured: () =>
-    request(() => ({
-      bestsellers: books.filter((bk) => bk.bestseller),
-      newArrivals: books.filter((bk) => bk.isNew),
-    })),
+  /** @returns {Promise<{bestsellers: object[], newArrivals: object[]}>} */
+  getFeatured: () => api('/books/featured', { auth: false }),
 };

@@ -6,7 +6,6 @@ import EmptyState from '../components/common/EmptyState';
 import ErrorMessage from '../components/common/ErrorMessage';
 import PageHeader from '../components/common/PageHeader';
 import Spinner from '../components/common/Spinner';
-import { categories } from '../data/mockData';
 import { useAsync } from '../hooks/useAsync';
 import { catalogService } from '../services';
 
@@ -36,6 +35,7 @@ function paramsFromFilters(q, f) {
 }
 
 export default function BookListPage() {
+  const categories = useAsync(() => catalogService.getCategories(), []).data || [];
   const [params, setParams] = useSearchParams();
   const q = params.get('q') || '';
   const filters = useMemo(() => filtersFromParams(params), [params]);

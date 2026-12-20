@@ -27,7 +27,7 @@ function Step({ n, title, children }) {
 }
 
 export default function CheckoutPage() {
-  const { user, updateUser } = useAuth();
+  const { user, addAddress: saveAddress, refreshUser } = useAuth();
   const { items, clearCart } = useCart();
   const { notify } = useToast();
   const navigate = useNavigate();
@@ -55,8 +55,13 @@ export default function CheckoutPage() {
   }
 
   const addAddress = async (addr) => {
-    await updateUser({ addresses: [...user.addresses, addr] });
-    setAddressId(addr.id);
+    try {
+      const saved = await saveAddress(addr); // the server assigns the real id
+      setAddressId(saved.id);
+    } catch (err) {
+      notify(err.message, 'danger');
+      throw err; // keeps the form open so nothing typed is lost
+    }
   };
 
   const placeOrder = async () => {
@@ -84,15 +89,13 @@ export default function CheckoutPage() {
         payment = await paymentService.authorize({ method, card, amount: totals.total });
       }
       const order = await orderService.placeOrder({
-        userId: user.id,
         items,
         address,
-        payment, // masked summary only
-        totals,
+        payment, // masked summary only; the server recomputes all totals
         pointsUsed: points,
       });
-      await updateUser({ giftPoints: user.giftPoints - points + Math.floor(totals.total) });
       clearCart();
+      refreshUser().catch(() => {}); // new gift-points balance; the order is already placed either way
       setCard(EMPTY_CARD); // discard card details from memory
       navigate(`/order-confirmation/${order.id}`, { replace: true });
     } catch (err) {

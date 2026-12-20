@@ -11,17 +11,17 @@ import { useAsync } from '../hooks/useAsync';
 import { orderService } from '../services';
 
 export default function OrderHistoryPage() {
-  const { user, updateUser } = useAuth();
+  const { refreshUser } = useAuth();
   const { notify } = useToast();
-  const { data: orders, loading, error, reload } = useAsync(() => orderService.getOrders(user.id), [user.id]);
+  const { data: orders, loading, error, reload } = useAsync(() => orderService.getOrders(), []);
   const [target, setTarget] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const confirmCancel = async () => {
     setBusy(true);
     try {
-      await orderService.cancelOrder(target.id, user.id);
-      if (target.pointsUsed > 0) await updateUser({ giftPoints: user.giftPoints + target.pointsUsed });
+      await orderService.cancelOrder(target.id);
+      refreshUser().catch(() => {}); // the server refunds redeemed points and reverses earned ones
       notify(`Order ${target.id} was cancelled.`);
       setTarget(null);
       reload();

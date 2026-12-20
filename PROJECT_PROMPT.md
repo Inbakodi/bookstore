@@ -53,7 +53,7 @@ Save this prompt in a file and continue to update the file whenever the project 
 
 ## 2. Tech Stack
 
-React 18, Vite 5, React Router 6, Bootstrap 5, Bootstrap Icons. Mock data only (no backend).
+Frontend: React 18, Vite 5, React Router 6, Bootstrap 5, Bootstrap Icons. Backend (`backend/`): Java 21, Spring Boot 3.5, Spring Security + JWT, PostgreSQL (`bookstore_db`), Flyway, springdoc OpenAPI. The frontend talks to the API (only the payment gateway is still a mock).
 
 ## 3. Current Status
 
@@ -76,7 +76,9 @@ Requirement coverage (details in [`README.md`](README.md) feature map):
 | 13 | Order confirmation | UI built |
 | 14 | 48-hour cancellation | UI built (eligibility rule in `utils/orderUtils`) |
 
-Not yet done / next ideas:
+Update (Session 10): requirements 1-14 now run against the real backend and database (frontend wired in Phase 7). See README.md for how to run both.
+
+Not yet done / next ideas (backend integration and secure auth were done in Sessions 4-10; automated tests and real payment tokenisation are still open):
 - Real backend API integration (only `src/services/*` and `apiClient.js` need to change).
 - Automated tests.
 - Real payment provider hosted fields / tokenisation.
@@ -180,6 +182,20 @@ Demo login: `alex@example.com` / `password123`. Demo card: `4242 4242 4242 4242`
 - Verified live (jar + PostgreSQL): history and eligibility of the 4 seed orders; placing an order (subtotal 36.97, discount 5.00, total 31.97, 31 points earned, balance 1250 -> 781); cancel restores stock and points to the exact start values; second cancel and cancelling a Shipped order -> 422; cross-user get/cancel -> 404 and another user's address -> 422; card fields -> 400; bad `last4`, empty basket, negative points, missing payment, bad method -> 400; unknown book, wrong address, over-stock, too many points, quantity over 20 -> 422; points-only order -> 201 with total 0 and no card; two parallel orders for the last 5 copies -> one 201 and one 422, stock never negative; the ledger reconciled to the balance. Unit tests: 12 pass (`PricingRulesTest`, `CancellationPolicyTest`). The DB was reset to seed state afterwards (Alex 1250 points, 24 books at stock 25, 4 orders).
 - Not done yet: automated service/controller tests (Phase 8). Checkout still trusts the client's masked `payment` (Phase 6/7).
 - Next: Phase 6 (payment stub) and Phase 7 (wire the frontend to the API).
+
+
+### Session 10 – Phase 6 + 7 (payment stub folded in; frontend wired to the API)
+- Decision: Phase 6 (payment stub) was merged into Phase 7. `paymentService` already keeps the card in the browser and returns only `{method, brand, last4}`, and the backend accepts and stores only those three fields, so no payment endpoint was added. It stays the one mock in the app (simulated gateway, decline demo for numbers ending `0002`).
+- Frontend files changed (the edits approved for Phase 7):
+  - `src/services/apiClient.js`: `fetch` client with bearer token (`api(path, {method, body, params, auth})`), `ApiError`, problem+json `detail` / per-field `errors` turned into readable messages, a 401 with a token clears the session and fires `bk:unauthorized`. A one-time cleanup removes the old mock `bk_users` / `bk_orders` and converts cart ids like `'b9'` to numbers (or drops them).
+  - `authService` (login/register/logout/refresh/addAddress; token in `bk_token`, cached profile in `bk_session`), `catalogService` (categories and brands fetched once and cached; search returns the first page of up to 100), `orderService` (placeOrder sends items, addressId, pointsToRedeem and masked payment only; no totals), `paymentService` (no longer uses the removed `request` helper).
+  - `AuthContext`: `updateUser` replaced by `refreshUser` and `addAddress`; re-syncs the profile on load; signs out on `bk:unauthorized`.
+  - `CheckoutPage`, `OrderHistoryPage`, `OrderDetailPage`, `OrderConfirmationPage` (shows the server's `pointsEarned`), `BuyAgainPage`, and the 4 UI files that imported `mockData` (`BookDetailPage`, `BookListPage`, `FilterPanel`, `Footer`) now read categories and brands from the API.
+  - `vite.config.js`: `/api` proxy to http://localhost:8081 for `dev` and `preview` (override with `VITE_API_PROXY_TARGET`). The proxy strips the `Origin` header: without that the backend's CORS check rejected requests forwarded from `vite preview` (port 4173) with 403. `README.md` updated.
+  - `src/data/mockData.js` is now unused but was left in place as reference.
+- Verified with a headless-Chrome run against the real backend and PostgreSQL (40/40 checks passed): home, list, filters, search, brands, detail and unknown-book error; anonymous calls send no token; protected-route redirect; wrong password message; login returns to the requested page; the 4 seed orders and 1,250 points; basket with numeric ids; checkout (server addresses, max points, card); the order request body held only items, addressId, pointsToRedeem and `{method, brand, last4}` (no card number, CVV, expiry or totals); card not in localStorage; basket cleared; points refreshed from the server (1250 -> 19); cancel restores points to 1,250; shipped order has no cancel button; buy-again and recommendations; a `0002` card is declined in the UI and never reaches the order API; a new address is saved on the server; the session survives a reload; a garbage token signs the user out; registration gives 200 points. The DB was reset to seed state afterwards. `npm run build` passes.
+- Known limits: book search loads at most 100 books (no paging UI); the JWT is in localStorage (XSS-readable; httpOnly cookie is the production choice) and cannot be revoked before expiry; a stale basket price is corrected by the server at checkout, but the UI doesn't tell the user the price changed; no automated frontend tests.
+- Next: Phase 8 (service and controller tests, backend README, optional GitHub Actions CI, hardening: login rate limiting, token revocation/refresh, password reset). The GitHub repo is still public.
 
 
 <!-- Append new sessions below: "### Session N – <title>" with what was asked and what changed. -->

@@ -1,9 +1,12 @@
-import { brands, categories } from '../../data/mockData';
+import { useAsync } from '../../hooks/useAsync';
+import { catalogService } from '../../services';
 
 const toggle = (list, value) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
 
 /** Controlled filter panel: `filters` + `onChange(nextFilters)` + `onReset()`. */
 export default function FilterPanel({ filters, onChange, onReset }) {
+  const categories = useAsync(() => catalogService.getCategories(), []).data || [];
+  const brands = useAsync(() => catalogService.getBrands(), []).data || [];
   const set = (patch) => onChange({ ...filters, ...patch });
 
   return (

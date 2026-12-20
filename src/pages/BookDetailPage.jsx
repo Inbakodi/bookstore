@@ -6,7 +6,6 @@ import ErrorMessage from '../components/common/ErrorMessage';
 import QuantityInput from '../components/common/QuantityInput';
 import Rating from '../components/common/Rating';
 import Spinner from '../components/common/Spinner';
-import { categories } from '../data/mockData';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { useAsync } from '../hooks/useAsync';
@@ -20,6 +19,7 @@ export default function BookDetailPage() {
   const { notify } = useToast();
   const [qty, setQty] = useState(1);
 
+  const categories = useAsync(() => catalogService.getCategories(), []).data || [];
   const book = useAsync(() => catalogService.getBook(bookId), [bookId]);
   const related = useAsync(() => catalogService.getRelatedBooks(bookId, 4), [bookId]);
 

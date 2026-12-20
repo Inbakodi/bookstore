@@ -6,14 +6,11 @@ import PageHeader from '../components/common/PageHeader';
 import Spinner from '../components/common/Spinner';
 import { useAuth } from '../context/AuthContext';
 import { useAsync } from '../hooks/useAsync';
-import { catalogService, orderService } from '../services';
+import { orderService } from '../services';
 
 export default function BuyAgainPage() {
   const { user } = useAuth();
-  const purchased = useAsync(async () => {
-    const ids = await orderService.getPurchasedBookIds(user.id);
-    return catalogService.getBooksByIds(ids);
-  }, [user.id]);
+  const purchased = useAsync(() => orderService.getBuyAgainBooks(), [user.id]);
   const recs = useAsync(() => orderService.getRecommendations(user.id, 4), [user.id]);
 
   return (

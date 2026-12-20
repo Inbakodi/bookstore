@@ -14,10 +14,10 @@ import { cancelDeadline, getCancellationEligibility } from '../utils/orderUtils'
 
 export default function OrderDetailPage() {
   const { orderId } = useParams();
-  const { user, updateUser } = useAuth();
+  const { refreshUser } = useAuth();
   const { addItem } = useCart();
   const { notify } = useToast();
-  const { data: order, loading, error, reload } = useAsync(() => orderService.getOrder(orderId, user.id), [orderId, user.id]);
+  const { data: order, loading, error, reload } = useAsync(() => orderService.getOrder(orderId), [orderId]);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -29,8 +29,8 @@ export default function OrderDetailPage() {
   const cancel = async () => {
     setBusy(true);
     try {
-      await orderService.cancelOrder(order.id, user.id);
-      if (order.pointsUsed > 0) await updateUser({ giftPoints: user.giftPoints + order.pointsUsed });
+      await orderService.cancelOrder(order.id);
+      refreshUser().catch(() => {}); // the server refunds redeemed points and reverses earned ones
       notify(`Order ${order.id} was cancelled.`);
     } catch (err) {
       notify(err.message, 'danger');
