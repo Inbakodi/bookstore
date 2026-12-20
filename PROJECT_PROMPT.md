@@ -135,7 +135,17 @@ Demo login: `alex@example.com` / `password123`. Demo card: `4242 4242 4242 4242`
   - Run against PostgreSQL and verify Swagger UI (needs DB username/password; set `DB_PASSWORD` env var). No Flyway migrations yet (Phase 2); `ddl-auto: validate` is fine with an empty schema until entities exist.
 - Update (same session): PostgreSQL `bookstore_db` confirmed to exist (user `postgres`, empty, PG 19). Backend started with `DB_PASSWORD` set only as a process env var; connected OK; Tomcat on 8081; `/swagger-ui.html` and `/v3/api-docs` both return 200. Process stopped afterwards. Password is NOT stored in any file (verified by search).
 - To run locally: `cd backend; $env:DB_PASSWORD="<password>"; .\mvnw.cmd spring-boot:run` then open http://localhost:8081/swagger-ui.html
-- Still pending from user: git `user.name`/`user.email` (for first commit) and GitHub repo URL (or install `gh`).
+- Git/GitHub done: repo-local identity set (`Inbakodi` + GitHub noreply email), first commit `4b59565`, remote `origin` = https://github.com/Inbakodi/bookstore.git, pushed `main` (tracking set). No secrets committed (.env ignored, password never written to a file).
+- WARNING: the GitHub repo is currently PUBLIC (API reports private=false); user approved a private repo. User should switch it to private in GitHub Settings > General > Danger Zone, or confirm public is fine.
 - Next: Phase 2 (Flyway schema + seed from mockData.js).
+
+### Session 6 – Backend Phase 2 (Flyway schema + seed)
+- Added migrations in `backend/src/main/resources/db/migration/`:
+  - `V1__schema.sql`: categories, brands, books, users (BCrypt `password_hash`), addresses, orders (address snapshot + masked payment: method/brand/last4 only, with a CHECK that last4 is 0 or 4 digits), order_items (title/price snapshots), points_transactions (gift-points ledger). Money is NUMERIC(10,2).
+  - `V2__seed_catalog.sql`: 6 categories, 5 brands, 24 books (identity ids 1..24 = mock ids b1..b24). Generated from `mockData.js`.
+  - `V3__seed_demo_user_orders.sql`: demo user `alex@example.com` / `password123` (BCrypt hash), 2 addresses, 4 orders / 7 items with dates relative to migration time (so the 48h cancellation rule is demonstrable), points ledger. DEMO DATA ONLY - drop before production.
+- Verified against `bookstore_db` (PostgreSQL 19): Flyway applied V1-V3 on a clean schema (dropped and re-ran to confirm); row counts 6/5/24/1/2/4/7/2; order totals and item sums consistent; ledger sums to `users.gift_points` (1250); card-number-length value rejected by the DB.
+- Notes: Flyway warns PG 19 is newer than its tested max (17) - harmless so far. Entities/controllers not written yet; `ddl-auto: validate` will check entities against this schema in Phase 3.
+- Next: Phase 3 (catalog API: entities, repositories, DTOs, controllers; search/filter/sort, related books, Swagger docs).
 
 <!-- Append new sessions below: "### Session N – <title>" with what was asked and what changed. -->
