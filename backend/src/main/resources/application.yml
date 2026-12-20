@@ -1,0 +1,24 @@
+server:
+  port: ${SERVER_PORT:8081}   # 8080 is taken by Apache on the dev machine
+
+spring:
+  application:
+    name: bookstore
+  datasource:
+    # Credentials come from environment variables - never commit them.
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/bookstore_db}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate      # schema is owned by Flyway migrations
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs

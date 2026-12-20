@@ -1,0 +1,141 @@
+# Project Prompt & Progress Log – Pageturner Bookstore
+
+> This file stores the original project prompt and a running log of work.
+> **Resume rule:** when the project is resumed, read this file first, then append a new entry to the
+> "Session Log" and update the "Current Status" section.
+
+---
+
+## 1. Original Prompt (saved verbatim)
+
+Act as a Senior Full Stack UI Developer.
+
+I am developing an eCommerce Bookstore application as part of an AI-assisted development capstone project.
+
+Build a modern, responsive bookstore website using React.js, HTML, CSS and Bootstrap.
+
+Business requirements:
+
+1. Customer login and registration.
+2. Home page displaying book categories.
+3. Browse books by category and brand.
+4. Search and filter books.
+5. Book details page with related products.
+6. Shopping basket with add/remove/update quantity.
+7. Customer order history.
+8. Buy Again functionality.
+9. Product recommendations based on order history.
+10. Delivery address selection.
+11. Gift points redemption.
+12. Credit card and debit card payment options.
+13. Order confirmation page.
+14. Order cancellation within 48 hours, subject to eligibility.
+
+Development instructions:
+
+- Create reusable React components.
+- Use a clean, professional bookstore design.
+- Ensure responsive layouts.
+- Use sample/mock data initially.
+- Keep frontend API integration separate from UI components.
+- Create appropriate pages and routing.
+- Do not store sensitive payment card information.
+- Organize the project into a maintainable folder structure.
+
+Initially focus on the UI and navigation. Do not assume backend APIs already exist.
+
+Provide the complete project structure and explain how to run the application locally.
+
+### Standing instruction from the user
+Save this prompt in a file and continue to update the file whenever the project is resumed.
+
+---
+
+## 2. Tech Stack
+
+React 18, Vite 5, React Router 6, Bootstrap 5, Bootstrap Icons. Mock data only (no backend).
+
+## 3. Current Status
+
+Requirement coverage (details in [`README.md`](README.md) feature map):
+
+| # | Requirement | Status |
+|---|-------------|--------|
+| 1 | Login / registration | UI built (mock auth) |
+| 2 | Home with categories | UI built |
+| 3 | Browse by category & brand | UI built |
+| 4 | Search & filter | UI built |
+| 5 | Book details + related | UI built |
+| 6 | Basket add/remove/update | UI built |
+| 7 | Order history | UI built |
+| 8 | Buy Again | UI built |
+| 9 | Recommendations | UI built (mock logic) |
+| 10 | Delivery address selection | UI built |
+| 11 | Gift points redemption | UI built |
+| 12 | Credit / debit card payment | UI built (no card data persisted) |
+| 13 | Order confirmation | UI built |
+| 14 | 48-hour cancellation | UI built (eligibility rule in `utils/orderUtils`) |
+
+Not yet done / next ideas:
+- Real backend API integration (only `src/services/*` and `apiClient.js` need to change).
+- Automated tests.
+- Real payment provider hosted fields / tokenisation.
+- Secure auth (hashed passwords, tokens) once a backend exists.
+
+## 4. How to Run
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build
+npm run preview
+```
+Demo login: `alex@example.com` / `password123`. Demo card: `4242 4242 4242 4242`.
+
+## 5. Session Log
+
+### Session 1 – Initial build
+- Prompt above provided; full React/Vite UI scaffolded with mock services, contexts, pages and components.
+- Structure and run instructions documented in [`README.md`](README.md).
+
+### Session 2 – Prompt saved
+- Created this file to preserve the original prompt and track progress across sessions.
+- No application code changed.
+
+### Session 3 – Fix blank homepage + complete homepage sections
+- Asked: investigate why only the "Pageturner Books" title showed, fix without replacing generated code, and ensure the homepage has navbar, search, categories, featured books, related products and recommendations.
+- Root cause: `Layout.jsx` used `useEffect(() => window.scrollTo(0, 0), [pathname])`. The arrow returned a value, which React treats as a cleanup function, so it threw `TypeError: destroy is not a function`. With no error boundary, the whole tree unmounted and left a blank page. Found by rendering the page in headless Chrome and reading the console; imports, routing and the build were all fine.
+- Changes:
+  - `src/components/layout/Layout.jsx`: effect body wrapped in braces (the fix).
+  - `src/services/catalogService.js`: added `getTopRated(limit)`.
+  - `src/pages/HomePage.jsx`: added a "Recommended for you" fallback (top-rated books) for guests and users with no orders, plus a "Related products" section based on the first bestseller.
+- Verified: headless Chrome shows 0 console errors; hero, search, 6 categories, 17 book cards with generated covers; `npm run build` passes.
+
+### Session 4 – Backend discovery & plan (no code written)
+- Asked: inspect project before starting backend (Java 21 + Spring Boot, PostgreSQL `bookstore_db`, Swagger/OpenAPI, Git/GitHub); do NOT modify frontend files; no backend code yet.
+- Findings:
+  - No backend, SQL, `application.*`, Docker or git repo exists. Project root is the Vite frontend.
+  - Toolchain present: JDK 21 (Temurin), Node, Git. Missing: Maven/Gradle, `psql` on PATH, Docker.
+  - PostgreSQL service `postgresql-x64-19` is running on 5432 (`psql.exe` at `C:\Program Files\PostgreSQL\19\bin`). `bookstore_db` existence/credentials NOT verified.
+  - Port 8080 is occupied by Apache `httpd` -> use another backend port (e.g. 8081).
+  - Frontend mock/localStorage usage is confined to `src/services/*`, `src/data/mockData.js`, `CartContext` (see plan in chat for the full table).
+- Proposed: add `backend/` folder next to the frontend (no existing files moved), Maven wrapper, Flyway migrations, Spring Security + JWT, springdoc OpenAPI, then wire `src/services/*` to the API and add a Vite `/api` proxy.
+- Open decisions awaiting user: Maven vs Gradle, DB credentials handling, backend port, server-side cart or not, payment tokenisation approach, GitHub repo name/visibility.
+
+### Session 5 – Backend Phase 0/1 (scaffold)
+- Decisions approved by user: Maven wrapper, Spring Boot 3.x, basket stays in localStorage, single monorepo (private GitHub repo "bookstore"), backend port 8081, frontend edits allowed in Phase 7.
+- Done:
+  - `git init -b main` (no commit yet: git `user.name`/`user.email` not configured). Added `.gitattributes`; extended `.gitignore` (backend/target, .env, IDE files).
+  - Created `backend/` (no frontend files changed): `pom.xml` (Spring Boot 3.5.16, Java 21, Web, Data JPA, Validation, PostgreSQL, Flyway, springdoc 2.8.17), `BookstoreApplication.java`, `application.yml` (port 8081, env-var DB config, `ddl-auto: validate`, Flyway on), `.env.example`, Maven wrapper (taken from start.spring.io), empty `db/migration/`.
+  - Note: start.spring.io now only offers Boot 4.x, so the pom was written by hand for 3.5.16.
+  - `mvnw clean package -DskipTests` succeeds (jar built).
+- Not done / blocked:
+  - First git commit (needs git identity).
+  - GitHub repo (`gh` CLI not installed; needs user to create the repo or install gh).
+  - Run against PostgreSQL and verify Swagger UI (needs DB username/password; set `DB_PASSWORD` env var). No Flyway migrations yet (Phase 2); `ddl-auto: validate` is fine with an empty schema until entities exist.
+- Update (same session): PostgreSQL `bookstore_db` confirmed to exist (user `postgres`, empty, PG 19). Backend started with `DB_PASSWORD` set only as a process env var; connected OK; Tomcat on 8081; `/swagger-ui.html` and `/v3/api-docs` both return 200. Process stopped afterwards. Password is NOT stored in any file (verified by search).
+- To run locally: `cd backend; $env:DB_PASSWORD="<password>"; .\mvnw.cmd spring-boot:run` then open http://localhost:8081/swagger-ui.html
+- Still pending from user: git `user.name`/`user.email` (for first commit) and GitHub repo URL (or install `gh`).
+- Next: Phase 2 (Flyway schema + seed from mockData.js).
+
+<!-- Append new sessions below: "### Session N – <title>" with what was asked and what changed. -->
